@@ -5,6 +5,7 @@ import { authPlugin } from '#/http/auth/plugin';
 import { authAwareBeforeHandle } from '#/http/plugins/rate-limit-plugin';
 import { bus } from '#/lib/event-bus';
 import { logger } from '#/lib/logger';
+import { recordMessagePublished } from '#/lib/metrics';
 import { prisma } from '#/lib/prisma';
 import { pushQueue, scheduleQueue } from '#/lib/queue';
 import { publishAnonLimiter, publishAuthLimiter } from '#/lib/rate-limit';
@@ -273,6 +274,12 @@ function publishRoute(path: string, deprecated: boolean) {
             });
 
             incrementMessageCounter();
+
+            recordMessagePublished({
+                priority: message.priority,
+                scheduled: isScheduled,
+                source: 'api',
+            });
 
             if (isScheduled) {
                 scheduleQueue.add(

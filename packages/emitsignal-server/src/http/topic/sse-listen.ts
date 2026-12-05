@@ -107,6 +107,7 @@ export async function handleSseListen(
     Object.assign(set.headers, sseHeaders());
 
     const stream = createSseStream({
+        kind: 'topics',
         onStart: async (send) => {
             if (shouldReplay && readableTopics.length > 0) {
                 const topicNameById = new Map(

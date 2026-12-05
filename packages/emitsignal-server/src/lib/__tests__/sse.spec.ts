@@ -34,6 +34,7 @@ describe('createSseStream', () => {
         const slot = testSlot();
 
         const stream = createSseStream({
+            kind: 'topics',
             onStart: (send) => {
                 send('message', { title: 'hello' });
 
@@ -56,6 +57,7 @@ describe('createSseStream', () => {
         const controller = new AbortController();
 
         const stream = createSseStream({
+            kind: 'topics',
             onStart: () => unsubscribe,
             request: new Request('http://localhost/listen', { signal: controller.signal }),
             slot,
@@ -81,6 +83,7 @@ describe('createSseStream', () => {
         const controller = new AbortController();
 
         const stream = createSseStream({
+            kind: 'topics',
             onStart: async () => {
                 await Bun.sleep(20);
 
@@ -106,6 +109,7 @@ describe('createSseStream', () => {
         const slot = testSlot();
 
         const stream = createSseStream({
+            kind: 'topics',
             onStart: async (send) => {
                 await Bun.sleep(1);
                 send('message', { replayed: true });

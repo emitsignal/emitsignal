@@ -5,6 +5,7 @@ import Elysia from 'elysia';
 
 import { resolveUserId } from '#/http/auth/resolve-user-id';
 import { logger } from '#/lib/logger';
+import { recordRateLimitRejection } from '#/lib/metrics';
 import { globalAnonLimiter, globalAuthLimiter } from '#/lib/rate-limit';
 import { getClientIP, ServerLike } from '#/utils/ip';
 
@@ -72,6 +73,8 @@ export async function consumeLimit(
             const retryAfter = Math.ceil(rl.msBeforeNext / 1000);
 
             logger.warn({ limiter: limiter.keyPrefix, retryAfter }, 'rate limit exceeded');
+
+            recordRateLimitRejection(limiter.keyPrefix);
 
             set.headers['retry-after'] = String(retryAfter);
             set.status = 429;

@@ -27,6 +27,7 @@ export const streamWebhookDeliveries = new Elysia().use(authPlugin).get(
         Object.assign(set.headers, sseHeaders());
 
         const stream = createSseStream({
+            kind: 'webhooks',
             onStart: (send) =>
                 bus.subscribeWebhookDeliveries(userId, (delivery) => {
                     if (source && delivery.source !== source) {

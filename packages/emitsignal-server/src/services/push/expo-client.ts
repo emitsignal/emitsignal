@@ -2,6 +2,7 @@ import { SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { Expo, type ExpoPushMessage, type ExpoPushTicket } from 'expo-server-sdk';
 
 import { logger } from '#/lib/logger';
+import { recordPushBatch } from '#/lib/metrics';
 import { environment } from '#/schema/environment';
 
 import type { PushJob } from './types';
@@ -76,6 +77,13 @@ async function sendChunk(chunk: ExpoPushMessage[], send: ExpoSender): Promise<vo
                 const rejected = tickets.filter((ticket) => ticket.status === 'error');
 
                 span.setAttribute('expo.push.rejected_count', rejected.length);
+
+                recordPushBatch(
+                    chunk.length,
+                    rejected.map((ticket) =>
+                        ticket.status === 'error' ? ticket.details?.error : undefined,
+                    ),
+                );
                 span.setStatus({ code: SpanStatusCode.OK });
 
                 if (rejected.length > 0) {
