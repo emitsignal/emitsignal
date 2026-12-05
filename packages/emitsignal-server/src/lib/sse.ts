@@ -2,6 +2,9 @@
 // heartbeat/cleanup lifecycle. Nothing here knows about topics or webhooks —
 // callers supply what to subscribe to via `onStart`.
 
+import type { SseStreamKind } from '#/lib/metrics';
+
+import { trackSseConnection } from '#/lib/metrics';
 import { duration } from '#/utils/duration';
 
 import type { SseSlot } from './rate-limit';
@@ -11,6 +14,7 @@ import type { SseSlot } from './rate-limit';
 export type SseSend = (event: null | string, data: unknown) => void;
 
 interface SseStreamOptions {
+    kind: SseStreamKind;
     // Wire up subscriptions (and any initial replay) and return an unsubscribe
     // function to be run on cleanup.
     onStart: (send: SseSend) => (() => void) | Promise<() => void>;
@@ -22,7 +26,7 @@ interface SseStreamOptions {
 // reaped as dead.
 const HEARTBEAT_MS = duration.seconds(25).as('ms');
 
-export function createSseStream({ onStart, request, slot }: SseStreamOptions) {
+export function createSseStream({ kind, onStart, request, slot }: SseStreamOptions) {
     return new ReadableStream<Uint8Array>({
         async start(controller) {
             const encoder = new TextEncoder();
@@ -30,6 +34,8 @@ export function createSseStream({ onStart, request, slot }: SseStreamOptions) {
             let heartbeat: null | ReturnType<typeof setInterval> = null;
             let unsubscribe: (() => void) | null = null;
             let done = false;
+
+            const releaseConnection = trackSseConnection(kind);
 
             const send: SseSend = (event, data) => {
                 try {
@@ -45,6 +51,8 @@ export function createSseStream({ onStart, request, slot }: SseStreamOptions) {
                 }
 
                 done = true;
+
+                releaseConnection();
 
                 if (heartbeat) {
                     clearInterval(heartbeat);

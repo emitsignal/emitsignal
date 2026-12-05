@@ -5,6 +5,7 @@ import type { EmailOptions } from '#/lib/email/provider';
 
 import { Email } from '#/lib/email';
 import { logger } from '#/lib/logger';
+import { recordEmail } from '#/lib/metrics';
 import { redisConnection } from '#/lib/queue/connection';
 import { traceContextFrom, Traced } from '#/lib/trace-context';
 
@@ -53,10 +54,14 @@ export function createEmailWorker(): Worker<Traced<EmailOptions>> {
     );
 
     worker.on('completed', (job) => {
+        recordEmail('sent');
+
         logger.info({ jobId: job.id }, 'email job completed');
     });
 
     worker.on('failed', (job, error) => {
+        recordEmail('failed');
+
         logger.error(
             {
                 attempt: job?.attemptsMade,
