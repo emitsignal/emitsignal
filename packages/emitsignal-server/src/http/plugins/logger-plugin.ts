@@ -26,6 +26,10 @@ function contentLength(set: { headers: Record<string, string | undefined> }, bod
     }
 }
 
+// Requests that matched no route are scanner probes (/.env, /.git/HEAD, *.php);
+// logging them buries real failures. onError marks them before onAfterResponse runs.
+const unmatchedRequests = new WeakSet<Request>();
+
 export const loggerPlugin = new Elysia({ name: 'logger' })
     .decorate('logger', logger)
     .state('requestStart', 0)
@@ -33,11 +37,15 @@ export const loggerPlugin = new Elysia({ name: 'logger' })
         store.requestStart = performance.now();
     })
     .onAfterResponse(({ request, responseValue, set, store }) => {
-        const status = set.status ?? 200;
+        if (unmatchedRequests.has(request)) {
+            return;
+        }
+
+        const status = Number(set.status ?? 200);
 
         const path = new URL(request.url).pathname;
 
-        if (isUnobservedPath(path) && (status as number) < 400) {
+        if (isUnobservedPath(path) && status < 400) {
             return;
         }
 
@@ -45,8 +53,14 @@ export const loggerPlugin = new Elysia({ name: 'logger' })
         const length = contentLength(set as never, responseValue);
         const message = `${request.method} ${path} ${status} ${durationMs} ms - ${length}`;
 
-        if ((status as number) >= 400) {
+        if (status >= 500) {
             logger.error(message);
+
+            return;
+        }
+
+        if (status >= 400) {
+            logger.warn(message);
 
             return;
         }
@@ -57,6 +71,8 @@ export const loggerPlugin = new Elysia({ name: 'logger' })
         const path = new URL(request.url).pathname;
 
         if (code === 'NOT_FOUND') {
+            unmatchedRequests.add(request);
+
             return;
         }
 
