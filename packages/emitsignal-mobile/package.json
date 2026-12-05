@@ -61,5 +61,5 @@
         "start": "expo start",
         "web": "expo start --web"
     },
-    "version": "1.14.1"
+    "version": "1.15.0"
 }
