@@ -6,6 +6,36 @@ receivers:
             http:
                 endpoint: 0.0.0.0:4318
 
+    postgresql:
+        endpoint: postgres:5432
+        username: emitsignal
+        password: '${POSTGRES_PASSWORD}'
+        databases: [emitsignal]
+        collection_interval: 30s
+        tls:
+            insecure: true
+
+    redis:
+        endpoint: redis:6379
+        password: '${REDIS_PASSWORD}'
+        collection_interval: 30s
+
+    # Reads the host's /proc and /sys through the read-only /hostfs mount, so
+    # these are the VPS's numbers, not the collector container's.
+    hostmetrics:
+        root_path: /hostfs
+        collection_interval: 30s
+        scrapers:
+            cpu: {}
+            load: {}
+            memory: {}
+            network: {}
+            disk: {}
+            filesystem:
+                exclude_fs_types:
+                    fs_types: [autofs, cgroup, cgroup2, devpts, nsfs, overlay, proc, sysfs, tmpfs]
+                    match_type: strict
+
 processors:
     # Must stay under the container's mem_limit (256m in docker-compose.yml),
     # or the kernel kills the collector before the limiter ever sheds load.
@@ -34,7 +64,7 @@ service:
             processors: [memory_limiter, batch]
             exporters: [otlphttp/exporter]
         metrics:
-            receivers: [otlp]
+            receivers: [otlp, postgresql, redis, hostmetrics]
             processors: [memory_limiter, batch]
             exporters: [otlphttp/exporter]
         logs:
